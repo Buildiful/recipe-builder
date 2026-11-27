@@ -1,10 +1,16 @@
-import {parseIngredients,matchRecipes} from './recipes.mjs?v=1.0.2';
-import {BrowserLLM} from './ai-engine.mjs?v=1.0.2';
-import {recipeTask} from './recipe-task.mjs?v=1.0.2';
-const $=id=>document.getElementById(id), form=$('recipeForm'), engine=new BrowserLLM();
+import {parseIngredients,matchRecipes} from './recipes.mjs?v=1.0.3';
+import {FEATURES} from './config.mjs?v=1.0.3';
+import {catalog} from './catalog/index.mjs?v=1.0.3';
+const $=id=>document.getElementById(id), form=$('recipeForm');
+let engine, recipeTask;
+const cuisineSelect=$('cuisine');
+for(const cuisine of catalog.cuisines){const option=document.createElement('option');option.value=cuisine;option.textContent=cuisine;cuisineSelect.append(option);}
+$('aiPanel').hidden=!FEATURES.localAI;
+$('pantryLabel').textContent='Assume pantry basics ('+[...catalog.pantry].map(key=>catalog.ingredients[key].name).join(', ')+')';
+$('onlyAvailableLabel').textContent=FEATURES.localAI?'Only use ingredients I have (instant recipes)':'Only use ingredients I have';
 const track=name=>window.BuildifulAnalytics?.track(name);
 let matches=[],offset=0,run=0,busy=false;
-function input(){return {items:parseIngredients($('ingredients').value),servings:Number($('servings').value),time:Number($('time').value),cuisine:$('cuisine').value,diet:$('diet').value,extras:$('extras').checked,onlyAvailable:$('onlyAvailable').checked,notes:$('notes').value.trim()};}
+function input(){return {items:parseIngredients($('ingredients').value),servings:Number($('servings').value),time:Number($('time').value),cuisine:$('cuisine').value,diet:$('diet').value,extras:$('extras').checked,onlyAvailable:$('onlyAvailable').checked,notes:FEATURES.localAI?$('notes').value.trim():''};}
 function validate(){if(!form.reportValidity())return null;const v=input();if(!v.items.length){$('ingredients').setCustomValidity('Enter at least one ingredient.');$('ingredients').reportValidity();return null;}return v;}
 $('ingredients').addEventListener('input',()=> $('ingredients').setCustomValidity(''));
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -24,10 +30,11 @@ form.addEventListener('submit',e=>{e.preventDefault();const v=validate();if(!v)r
 function setBusy(value){busy=value;$('ai').disabled=value;$('cancel').hidden=!value;$('progress').hidden=!value;}
 function aiStatus(s){$('aiStatus').textContent=s;$('aiStatus').hidden=false;}
 let aiTimer;
-function cancel(){run++;clearInterval(aiTimer);engine.cancel();setBusy(false);aiStatus('Cancelled. Instant recipes are still available.');}
+function cancel(){run++;clearInterval(aiTimer);engine?.cancel();setBusy(false);aiStatus('Cancelled. Instant recipes are still available.');}
+if(FEATURES.localAI){
 $('cancel').addEventListener('click',cancel);
 $('ai').addEventListener('click',async()=>{
- const v=validate();if(!v||busy)return;const id=++run;
+ const v=validate();if(!v||busy||!FEATURES.localAI)return;const id=++run;
  // Give users useful instant matches immediately, even if local AI later fails.
  matches=matchRecipes(v);offset=0;
  show(matches.slice(0,3),matches.length?`Instant matches 1–${Math.min(3,matches.length)} of ${matches.length}.`:'No instant matches. Try changing filters or adding another ingredient.',false);
@@ -37,6 +44,11 @@ $('ai').addEventListener('click',async()=>{
  const update=()=>{if(id===run){const sec=Math.floor((Date.now()-started)/1000);aiStatus(`${stage} (${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')})`);}};
  const timer=setInterval(update,1000);aiTimer=timer;update();
  try{
+  if(!engine){
+   const [engineModule,taskModule]=await Promise.all([import('./ai-engine.mjs?v=1.0.2'),import('./recipe-task.mjs?v=1.0.3')]);
+   if(id!==run)return;
+   engine=new engineModule.BrowserLLM();recipeTask=taskModule.recipeTask;
+  }
   const provider=await engine.selectProvider($('aiProvider').value);if(id!==run)return;
   track('enable_local_ai');stage='Preparing '+provider.label+'…';update();
   const result=await engine.generate(recipeTask(v,{compact:provider.id==='cpu'}),p=>{
@@ -46,6 +58,7 @@ $('ai').addEventListener('click',async()=>{
   },provider.id);
   if(id!==run)return;
   if(result.length){$('more').hidden=true;show(result,'Local AI suggestions. Review before cooking.');track('generate_ai');aiStatus('Finished ('+provider.label+').');}else aiStatus('No valid AI recipes returned. Instant recipes are still available.');
- }catch(err){if(id!==run)return;engine.cancel();aiStatus((err?.message||'Local AI could not finish.')+' Instant recipes are still available.');console.warn('Local AI:',err);}
+ }catch(err){if(id!==run)return;engine?.cancel();aiStatus((err?.message||'Local AI could not finish.')+' Instant recipes are still available.');console.warn('Local AI:',err);}
  finally{clearInterval(timer);if(id===run)setBusy(false);}
 });
+}

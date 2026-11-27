@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {catalog} from '../js/catalog/index.mjs';
+import {createCatalog} from '../js/catalog/validate.mjs';
+import {matchRecipes} from '../js/recipes.mjs';
+import {FEATURES} from '../js/config.mjs';
+const base={items:['cucumbers'],servings:2,time:20,cuisine:'Test cuisine',diet:'vegan',extras:false};
+const cucumber={name:'cucumber',aliases:['cucumber','cucumbers'],shorthand:[],pantry:false};
+const sample={id:'test-cucumber',title:'Test cucumber salad',cuisine:'Test cuisine',diet:'vegan',time:10,ingredients:[{key:'cucumber',amount:1,unit:'whole'},{key:'tomato',amount:0.5,unit:'cup'}],steps:['Wash and chop vegetables.'],tip:''};
+const definitions={...catalog.ingredients,cucumber};
+test('catalog retains all starter recipes and generates cuisine choices',()=>{assert.ok(catalog.recipes.length>=26);assert.equal(new Set(catalog.recipes.map(r=>r.id)).size,catalog.recipes.length);for(const cuisine of ['American','Asian-inspired','Italian','Mediterranean','Mexican'])assert.ok(catalog.cuisines.includes(cuisine));});
+test('a new collection and ingredient are searchable without modifying matcher',()=>{const c=createCatalog(definitions,[catalog.recipes,[sample]]);assert.ok(c.cuisines.includes('Test cuisine'));const r=matchRecipes(base,c);assert.equal(r.length,1);assert.equal(r[0].title,sample.title);assert.equal(r[0].ingredients[0].quantity,'2 whole');assert.equal(r[0].ingredients[1].extra,true);assert.equal(matchRecipes({...base,onlyAvailable:true},c).length,0);});
+test('reject malformed records and unknown ingredients',()=>{for(const bad of [{...sample,id:'Bad ID'},{...sample,time:0},{...sample,diet:'other'},{...sample,steps:[]},{...sample,ingredients:[{key:'unknown',amount:1,unit:'cup'}]},{...sample,ingredients:[{key:'tomato',amount:0,unit:'cup'}]},{...sample,ingredients:[sample.ingredients[0],sample.ingredients[0]]}])assert.throws(()=>createCatalog(definitions,[[bad]]),/Recipe catalog:/);});
+test('reject duplicate IDs and titles across collections',()=>{assert.throws(()=>createCatalog(definitions,[[sample],[sample]]),/duplicate recipe ID/);assert.throws(()=>createCatalog(definitions,[[sample],[{...sample,id:'another'}]]),/duplicate recipe title/);});
+test('reject conflicting exact or shorthand aliases',()=>{assert.throws(()=>createCatalog({...definitions,cucumber:{...cucumber,aliases:['tomato']}},[]),/conflicting alias/);assert.throws(()=>createCatalog({...definitions,cucumber:{...cucumber,shorthand:['tomato']}},[]),/both exact and shorthand/);});
+test('public configuration disables local AI',()=>{assert.equal(FEATURES.localAI,false);});
