@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173954">
+  <meta name="description" content="Turn ingredients and leftovers into meals. Free recipe matching and optional on-device AI.">
+  <title>Recipe Builder by Buildiful®</title>
+  
+  <link rel="icon" href="./assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./js/buildiful-analytics.js"
+    data-measurement-id="G-TG14RBXLTF"
+    data-tool-name="Recipe Builder"
+    data-privacy-url="./privacy.html"
+    data-events="build_recipes,enable_local_ai,generate_ai,copy_recipe,save_recipe,print_recipe"></script>
+  <script type="module" src="./js/app.mjs"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="https://buildiful.com/" aria-label="Buildiful® website">
+          
+          <img src="./assets/buildiful-logo-white.png" alt="Buildiful®">
+        </a>
+        <span class="divider" aria-hidden="true"></span>
+        <a class="tool-name" href="https://buildiful.github.io/recipe-builder/" aria-current="page">Recipe Builder</a>
+      </div>
+    </header>
+    <main class="main recipe-main">
+      <h1>What's in your kitchen?</h1>
+      <p class="intro">Turn what you have into something delicious.</p>
+      <form id="recipeForm" class="workspace">
+        <label for="ingredients">Available ingredients</label>
+        <textarea id="ingredients" required maxlength="1800" rows="5" placeholder="Cooked turkey, mashed potatoes, cranberry sauce…" aria-describedby="ingredientHint"></textarea>
+        <p class="small ingredient-hint" id="ingredientHint">Separate with commas or new lines. Specify cooked leftovers.</p>
+        <div class="field-grid">
+          <div><label for="servings">Servings</label><select id="servings"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option></select></div>
+          <div><label for="time">Cooking time</label><select id="time"><option value="10">10 minutes</option><option value="20" selected>20 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></div>
+          <div><label for="cuisine">Cuisine</label><select id="cuisine"><option value="any">Any cuisine</option><option>American</option><option>Italian</option><option>Mexican</option><option>Asian-inspired</option><option>Mediterranean</option></select></div>
+          <div><label for="diet">Diet</label><select id="diet"><option value="any">Any diet</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option></select></div>
+        </div>
+        <label class="check"><input id="extras" type="checkbox" checked> Allow pantry basics (oil, salt, pepper, water)</label>
+        <button type="submit" class="primary" id="build">Build recipes</button>
+        <details class="ai-panel" id="aiPanel">
+          <summary>Optional local AI <span class="subtle">(experimental)</span></summary>
+          <p class="small">Generate custom ideas on your device. Requires WebGPU and a one-time model download (potentially 1 GB or more). No account or installation.</p>
+          <label for="notes">Additional preferences (optional)</label><input id="notes" maxlength="350" placeholder="E.g. no spicy food">
+          <div class="actions"><button class="secondary" id="ai" type="button">Generate with local AI</button><button class="secondary" id="cancel" type="button" hidden>Cancel</button></div>
+          <progress id="progress" max="1" hidden></progress><p id="aiStatus" role="status" class="small" hidden></p>
+        </details>
+      </form>
+      <section id="results" aria-labelledby="resultHeading" hidden>
+        <div class="results-head"><h2 id="resultHeading" tabindex="-1">Your recipes</h2><button type="button" id="more" class="secondary" hidden>More matches</button></div>
+        <p id="resultStatus" class="small" role="status"></p>
+        <div id="cards"></div>
+      </section>
+      <details class="safety"><summary>Food safety</summary><p>Use only safely stored ingredients. Refrigerate perishable leftovers within 2 hours (1 hour above 90°F / 32°C), use refrigerated leftovers within 3–4 days, and reheat to 165°F / 74°C throughout. Quantities and times are estimates; check doneness and ingredient labels. Do not rely on this tool for allergy safety.</p><a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety" target="_blank" rel="noopener noreferrer">USDA leftover guidance</a></details>
+    </main>
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Built by <a href="https://buildiful.com/">Buildiful®</a></span>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://buildiful.github.io/">More Tools</a>
+          <a href="./privacy.html">Privacy</a>
+          <span>v1.0.0</span>
+        </nav>
+      </div>
+    </footer>
+  </div>
+  <div id="analyticsConsentRoot"></div>
+</body>
+</html>
