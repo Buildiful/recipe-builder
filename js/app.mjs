@@ -1,6 +1,6 @@
-import {parseIngredients,matchRecipes} from './recipes.mjs?v=1.0.1';
-import {BrowserLLM} from './ai-engine.mjs?v=1.0.1';
-import {recipeTask} from './recipe-task.mjs?v=1.0.1';
+import {parseIngredients,matchRecipes} from './recipes.mjs?v=1.0.2';
+import {BrowserLLM} from './ai-engine.mjs?v=1.0.2';
+import {recipeTask} from './recipe-task.mjs?v=1.0.2';
 const $=id=>document.getElementById(id), form=$('recipeForm'), engine=new BrowserLLM();
 const track=name=>window.BuildifulAnalytics?.track(name);
 let matches=[],offset=0,run=0,busy=false;
@@ -23,6 +23,29 @@ $('more').addEventListener('click',next);
 form.addEventListener('submit',e=>{e.preventDefault();const v=validate();if(!v)return;if(busy)cancel();matches=matchRecipes(v);offset=-3;track('build_recipes');if(matches.length)next();else{show([], 'No matches. Try changing filters or adding another ingredient.');$('more').hidden=true;}});
 function setBusy(value){busy=value;$('ai').disabled=value;$('cancel').hidden=!value;$('progress').hidden=!value;}
 function aiStatus(s){$('aiStatus').textContent=s;$('aiStatus').hidden=false;}
-function cancel(){run++;engine.cancel();setBusy(false);aiStatus('Cancelled. Instant recipes are still available.');}
+let aiTimer;
+function cancel(){run++;clearInterval(aiTimer);engine.cancel();setBusy(false);aiStatus('Cancelled. Instant recipes are still available.');}
 $('cancel').addEventListener('click',cancel);
-$('ai').addEventListener('click',async()=>{const v=validate();if(!v||busy)return;const id=++run;setBusy(true);$('progress').removeAttribute('value');aiStatus('Checking device compatibility…');try{const provider=await engine.selectProvider($('aiProvider').value);if(id!==run)return;track('enable_local_ai');aiStatus('Preparing '+provider.label+'…');const result=await engine.generate(recipeTask(v),p=>{if(id!==run)return;if(Number.isFinite(p.progress))$('progress').value=Math.max(0,Math.min(1,p.progress));else $('progress').removeAttribute('value');aiStatus(p.phase==='generate'?'Generating recipes ('+provider.label+')…':'Preparing '+provider.label+'… '+(Number.isFinite(p.progress)?Math.round(p.progress*100)+'%':''));},provider.id);if(id!==run)return;if(result.length){$('more').hidden=true;show(result,'Local AI suggestions. Review before cooking.');track('generate_ai');aiStatus('Finished ('+provider.label+').');}else aiStatus('No valid AI recipes returned. Try different ingredients or instant recipes.');}catch(err){if(id!==run)return;engine.cancel();aiStatus((err?.message||'Local AI could not finish.')+' Instant recipes still work.');console.warn('Local AI:',err);}finally{if(id===run)setBusy(false);}});
+$('ai').addEventListener('click',async()=>{
+ const v=validate();if(!v||busy)return;const id=++run;
+ // Give users useful instant matches immediately, even if local AI later fails.
+ matches=matchRecipes(v);offset=0;
+ show(matches.slice(0,3),matches.length?`Instant matches 1–${Math.min(3,matches.length)} of ${matches.length}.`:'No instant matches. Try changing filters or adding another ingredient.',false);
+ $('more').hidden=matches.length<=3;
+ setBusy(true);$('progress').removeAttribute('value');
+ let stage='Checking device compatibility…',started=Date.now();
+ const update=()=>{if(id===run){const sec=Math.floor((Date.now()-started)/1000);aiStatus(`${stage} (${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')})`);}};
+ const timer=setInterval(update,1000);aiTimer=timer;update();
+ try{
+  const provider=await engine.selectProvider($('aiProvider').value);if(id!==run)return;
+  track('enable_local_ai');stage='Preparing '+provider.label+'…';update();
+  const result=await engine.generate(recipeTask(v,{compact:provider.id==='cpu'}),p=>{
+   if(id!==run)return;
+   if(Number.isFinite(p.progress))$('progress').value=Math.max(0,Math.min(1,p.progress));else $('progress').removeAttribute('value');
+   stage=p.phase==='generate'?(provider.id==='cpu'?(p.tokens?`Generating recipe (CPU AI) · ${p.tokens} tokens`:'Starting CPU inference…'):'Generating recipes (GPU AI)…'):'Preparing '+provider.label+'… '+(Number.isFinite(p.progress)?Math.round(p.progress*100)+'%':'');update();
+  },provider.id);
+  if(id!==run)return;
+  if(result.length){$('more').hidden=true;show(result,'Local AI suggestions. Review before cooking.');track('generate_ai');aiStatus('Finished ('+provider.label+').');}else aiStatus('No valid AI recipes returned. Instant recipes are still available.');
+ }catch(err){if(id!==run)return;engine.cancel();aiStatus((err?.message||'Local AI could not finish.')+' Instant recipes are still available.');console.warn('Local AI:',err);}
+ finally{clearInterval(timer);if(id===run)setBusy(false);}
+});
